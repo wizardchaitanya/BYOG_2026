@@ -9559,6 +9559,10 @@ PrefabInstance:
       propertyPath: m_OnClick.m_PersistentCalls.m_Calls.Array.data[0].m_Target
       value: 
       objectReference: {fileID: 0}
+    - target: {fileID: 2627756058219623824, guid: b71893783c7493241b88e985bbcc820f, type: 3}
+      propertyPath: m_IsActive
+      value: 0
+      objectReference: {fileID: 0}
     - target: {fileID: 2832437785256802148, guid: b71893783c7493241b88e985bbcc820f, type: 3}
       propertyPath: m_IsActive
       value: 0
@@ -11565,7 +11569,7 @@ MonoBehaviour:
     goal: 2
     zone: {fileID: 0}
     count: 0
-    seconds: 3
+    seconds: 1.5
     allowDraw: 1
     showDuster: 0
     hideOnDraw: {fileID: 339431208}
