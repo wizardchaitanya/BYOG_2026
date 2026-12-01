@@ -12,7 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 2510e760456038d49b5a76c1aaffe5fd, type: 3}
   m_Name: Chalk_10
   m_EditorClassIdentifier: 
-  displayName: Chalk - 10
+  displayName: Wizard
   sprite: {fileID: 21300000, guid: cab5ecefd59f4bc42b4539451e5fdb51, type: 3}
   previewSprite: {fileID: 21300000, guid: cab5ecefd59f4bc42b4539451e5fdb51, type: 3}
   defaultChalkColor: {r: 1, g: 1, b: 1, a: 1}
