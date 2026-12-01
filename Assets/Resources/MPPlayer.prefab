@@ -109,7 +109,7 @@ Transform:
   m_GameObject: {fileID: 7311370966210780181}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: -0.5, z: 0}
+  m_LocalPosition: {x: 0, y: -0.3542, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -283,6 +283,7 @@ MonoBehaviour:
   debugSheltered: 0
   debugShelteredBy: 
   regenEnabled: 0
+  noChalkDeath: 0
   regenRate: 12
   regenDelay: 0.6
   isRemote: 0
@@ -305,11 +306,11 @@ MonoBehaviour:
   airDecel: 20
   waterSpeedMult: 0.5
   minSpeedMult: 0.6
-  jumpForce: 20
+  jumpForce: 30
   minJumpMult: 0.65
-  coyoteTime: 0.1
+  coyoteTime: 0.2
   jumpBuffer: 0.12
-  fallGravityMult: 4
+  fallGravityMult: 2
   maxFallSpeed: 30
   wallSlideSpeed: 2
   wallJumpForce: {x: 8, y: 12}
@@ -318,9 +319,9 @@ MonoBehaviour:
     serializedVersion: 2
     m_Bits: 1216
   groundCheck: {fileID: 4650389938953601909}
-  groundCheckRadius: 0.15
+  groundCheckRadius: 0.42
   wallCheck: {fileID: 3229567540205928085}
-  wallCheckRadius: 0.12
+  wallCheckRadius: 0
   footstepInterval: 0.38
 --- !u!114 &9013194764049014790
 MonoBehaviour:
@@ -416,7 +417,6 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   respawnDelay: 2
-  liveSendInterval: 0.05
   nameFont: {fileID: 11400000, guid: 573a83c8b1aaf084987957787c3e0185, type: 2}
   nameSize: 8
   nameHeight: 0.5
