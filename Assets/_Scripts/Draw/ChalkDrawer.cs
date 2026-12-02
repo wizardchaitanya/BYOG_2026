@@ -335,10 +335,10 @@ public class ChalkDrawer : MonoBehaviour
 
     void BuildStroke()
     {
-        bool mp = MPDrawingPhase;                      // drawing phase: chosen mode, permanent. Race: old rules (auto static, dissolves)
+        bool mp = MPDrawingPhase;
         bool dynamicStroke = mp ? dynamicMode
             : autoStatic
-                ? !(IsAnchored(points[0]) && IsAnchored(points[points.Count - 1]))
+                ? !(IsAnchored(points[0]) && IsAnchored(points[points.Count - 1]) || TouchesPermanentStroke())
                 : strokesAreDynamic;
 
         var go = new GameObject("ChalkStroke");
@@ -361,6 +361,8 @@ public class ChalkDrawer : MonoBehaviour
         foreach (var c in Physics2D.OverlapCircleAll(p, anchorRadius, anchorMask))
         {
             if (c.isTrigger) continue;
+            var st = c.GetComponentInParent<ChalkStroke>();
+            if (st && st.IsPermanent) continue;      // touching a drawing-phase stroke does not anchor
             var rb = c.attachedRigidbody;
             if (rb == null || rb.bodyType == RigidbodyType2D.Static) return true;
         }
@@ -428,6 +430,18 @@ public class ChalkDrawer : MonoBehaviour
         if (want == 1 && chalkCursor) Cursor.SetCursor(chalkCursor, chalkHotspot, CursorMode.Auto);
         else if (want == 2 && eraserCursor) Cursor.SetCursor(eraserCursor, eraserHotspot, CursorMode.Auto);
         else Cursor.SetCursor(null, Vector2.zero, CursorMode.Auto);
+    }
+
+    // race: static only if the new stroke actually CROSSES a drawing-phase (permanent) stroke
+    bool TouchesPermanentStroke()
+    {
+        for (int i = 0; i < points.Count - 1; i++)
+        {
+            Vector2 a = points[i], b = points[i + 1];
+            foreach (var s in ChalkStroke.All)
+                if (s && s.IsPermanent && s.Crosses(a, b)) return true;
+        }
+        return false;
     }
 
     void OnDisable() { cursorState = -1; if (!Application.isMobilePlatform) Cursor.SetCursor(null, Vector2.zero, CursorMode.Auto); }

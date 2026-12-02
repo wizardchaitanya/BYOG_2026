@@ -161,6 +161,31 @@ public class ChalkStroke : MonoBehaviour
         return best;
     }
 
+    // does the segment a-b cross any segment of this stroke? (world space)
+    public bool Crosses(Vector2 a, Vector2 b)
+    {
+        if (localPoints == null || localPoints.Length < 2) return false;
+        Vector2 prev = transform.TransformPoint(localPoints[0]);
+        for (int i = 1; i < localPoints.Length; i++)
+        {
+            Vector2 cur = transform.TransformPoint(localPoints[i]);
+            if (SegmentsCross(a, b, prev, cur)) return true;
+            prev = cur;
+        }
+        return false;
+    }
+
+    static float Cross2(Vector2 a, Vector2 b) { return a.x * b.y - a.y * b.x; }
+
+    static bool SegmentsCross(Vector2 p1, Vector2 p2, Vector2 p3, Vector2 p4)
+    {
+        float d1 = Cross2(p4 - p3, p1 - p3);
+        float d2 = Cross2(p4 - p3, p2 - p3);
+        float d3 = Cross2(p2 - p1, p3 - p1);
+        float d4 = Cross2(p2 - p1, p4 - p1);
+        return d1 * d2 < 0f && d3 * d4 < 0f;
+    }
+
     // ---------- multiplayer ----------
     public void MarkReplica(float lag) { replica = true; age += lag; }
 
