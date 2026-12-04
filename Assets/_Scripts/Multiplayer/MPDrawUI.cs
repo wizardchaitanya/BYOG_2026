@@ -27,6 +27,11 @@ public class MPDrawUI : MonoBehaviour
     [TextArea] public string instruction = "Draw your path on the {0} half.\nPress DONE when you're ready.";
     [TextArea] public string instructionTimer = "Draw your path on the {0} half.\nThe race starts when time runs out.";
 
+    [Header("Shared board mode (no fog)")]
+    public FogSidePanel sharedPanel;         // normal UI panel (e.g. top centre) with instruction text, timer, Done button
+    [TextArea] public string sharedInstruction = "Draw anywhere.\nYou can't see your opponent's lines until the race starts.\nPress DONE when you're ready.";
+    [TextArea] public string sharedInstructionTimer = "Draw anywhere.\nYou can't see your opponent's lines until the race starts.";
+
     [Header("Race eraser (shown during the race)")]
     public Button raceEraseButton;
     public KeyCode raceEraseKey = KeyCode.E;
@@ -68,6 +73,7 @@ public class MPDrawUI : MonoBehaviour
         HookDone(doneButton);
         HookDone(leftFogPanel ? leftFogPanel.doneButton : null);
         HookDone(rightFogPanel ? rightFogPanel.doneButton : null);
+        HookDone(sharedPanel ? sharedPanel.doneButton : null);
 
         if (raceEraseCooldownFill)
         {
@@ -117,16 +123,18 @@ public class MPDrawUI : MonoBehaviour
             if (timerText) timerText.gameObject.SetActive(match.UsesTimer);
             if (doneButton) doneButton.gameObject.SetActive(match.UsesButton);
 
-            // fog is on the opponent's half: I'm left (index 0) -> fog on the right, and vice versa
             bool practice = MPBoard.Instance && MPBoard.Instance.practice;
+            bool shared = MPBoard.Instance && MPBoard.Instance.sharedBoard;
             int mine = match.MyIndex;
-            ShowSides(practice ? null : (mine == 0 ? rightFogPanel : leftFogPanel));
+            ShowSides(practice ? null : shared ? sharedPanel : (mine == 0 ? rightFogPanel : leftFogPanel));
 
             if (activeSide)
             {
                 string side = mine == 0 ? "LEFT" : "RIGHT";
+                string fmt = shared ? (match.UsesTimer ? sharedInstructionTimer : sharedInstruction)
+                                    : (match.UsesTimer ? instructionTimer : instruction);
                 if (activeSide.instructionText)
-                    activeSide.instructionText.text = string.Format(match.UsesTimer ? instructionTimer : instruction, side);
+                    activeSide.instructionText.text = string.Format(fmt, side);
                 if (activeSide.timerText) activeSide.timerText.gameObject.SetActive(match.UsesTimer);
                 if (activeSide.doneButton) activeSide.doneButton.gameObject.SetActive(match.UsesButton);
             }
@@ -139,6 +147,7 @@ public class MPDrawUI : MonoBehaviour
         activeSide = show;
         if (leftFogPanel) leftFogPanel.gameObject.SetActive(leftFogPanel == show);
         if (rightFogPanel) rightFogPanel.gameObject.SetActive(rightFogPanel == show);
+        if (sharedPanel) sharedPanel.gameObject.SetActive(sharedPanel == show);
     }
 
     void ToggleRaceErase()

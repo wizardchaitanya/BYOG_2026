@@ -12,6 +12,9 @@ public class MPBoard : MonoBehaviour
     [Header("Practice (single player)")]
     public bool practice;   // no fog, can draw on both sides, split line is only visual
 
+    [Header("Shared board mode")]
+    public bool sharedBoard;   // one drawing area for both players, no fog, no split line. Opponent strokes stay hidden until the reveal.
+
     [Header("Area")]
     public Collider2D board;                 // whole drawable board (trigger BoxCollider2D). Its centre X = the split line.
     public Collider2D[] noDrawZones;         // trigger BoxCollider2Ds
@@ -47,7 +50,7 @@ public class MPBoard : MonoBehaviour
     {
         myIndex = index;
         if (fog) Destroy(fog.gameObject);
-        if (practice) return;
+        if (practice || sharedBoard) return;   // no fog
 
         Bounds b = board.bounds;
         float xMin, xMax;
@@ -73,7 +76,7 @@ public class MPBoard : MonoBehaviour
     public bool CanDraw(Vector2 p)
     {
         if (!board || !board.OverlapPoint(p)) return false;
-        if (!practice)
+        if (!practice && !sharedBoard)
         {
             if (myIndex == 0) { if (p.x > midX - midGap) return false; }
             else if (p.x < midX + midGap) return false;
@@ -104,10 +107,13 @@ public class MPBoard : MonoBehaviour
             sr.transform.SetParent(overlays.transform, true);
         }
 
-        Bounds b = board.bounds;
-        var line = MakeSprite("SplitLine", SquareSprite(), midLineColor, fogSortingOrder + 1,
-                              new Vector2(midX, b.center.y), new Vector2(0.06f, b.size.y));
-        line.transform.SetParent(overlays.transform, true);
+        if (!sharedBoard)
+        {
+            Bounds b = board.bounds;
+            var line = MakeSprite("SplitLine", SquareSprite(), midLineColor, fogSortingOrder + 1,
+                                new Vector2(midX, b.center.y), new Vector2(0.06f, b.size.y));
+            line.transform.SetParent(overlays.transform, true);
+        }
         overlays.SetActive(false);
     }
 

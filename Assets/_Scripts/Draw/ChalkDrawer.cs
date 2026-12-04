@@ -150,12 +150,14 @@ public class ChalkDrawer : MonoBehaviour
             {
                 AudioManager.Draw(m);
                 Tip = m;
-                float d = Vector2.Distance(points[points.Count - 1], m);
-                if (d >= minPointDistance)
+                Vector2 last = points[points.Count - 1];
+                while (Vector2.Distance(last, m) >= minPointDistance)
                 {
-                    if (!SegmentDrawable(points[points.Count - 1], m)) Finish();   // left the drawable area (re-entering starts a new stroke)
-                    else if (Pay(d)) AddPoint(m);
-                    else Finish();                                                 // out of chalk
+                    Vector2 next = last + (m - last).normalized * minPointDistance;
+                    if (!SegmentDrawable(last, next)) { Finish(); break; }   // left drawable area
+                    if (!Pay(minPointDistance)) { Finish(); break; }         // out of chalk
+                    AddPoint(next);
+                    last = next;
                 }
             }
         }
