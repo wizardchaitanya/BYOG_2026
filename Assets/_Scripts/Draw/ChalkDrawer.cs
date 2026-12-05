@@ -338,9 +338,13 @@ public class ChalkDrawer : MonoBehaviour
     void BuildStroke()
     {
         bool mp = MPDrawingPhase;
+        Vector2 first = points[0], last = points[points.Count - 1];
+        bool solidA = IsAnchored(first, false), solidB = IsAnchored(last, false);   // ground / obstacles only
+        bool anyA = IsAnchored(first, true), anyB = IsAnchored(last, true);        // ground or drawing-phase stroke
+
         bool dynamicStroke = mp ? dynamicMode
             : autoStatic
-                ? !(IsAnchored(points[0]) && IsAnchored(points[points.Count - 1]) || TouchesPermanentStroke())
+                ? !((solidA && anyB) || (solidB && anyA) || TouchesPermanentStroke())
                 : strokesAreDynamic;
 
         var go = new GameObject("ChalkStroke");
@@ -357,14 +361,15 @@ public class ChalkDrawer : MonoBehaviour
         StrokeCreated?.Invoke(points.ToArray(), lifetimeForThisStroke, dynamicStroke, strokeColor);
     }
 
-    // an end is anchored if it touches something that will not move (static collider or static stroke)
-    bool IsAnchored(Vector2 p)
+    // an end is anchored if it touches something that will not move.
+    // includePermanent: also count drawing-phase strokes as anchors
+    bool IsAnchored(Vector2 p, bool includePermanent)
     {
         foreach (var c in Physics2D.OverlapCircleAll(p, anchorRadius, anchorMask))
         {
             if (c.isTrigger) continue;
             var st = c.GetComponentInParent<ChalkStroke>();
-            if (st && st.IsPermanent) continue;      // touching a drawing-phase stroke does not anchor
+            if (st && st.IsPermanent && !includePermanent) continue;
             var rb = c.attachedRigidbody;
             if (rb == null || rb.bodyType == RigidbodyType2D.Static) return true;
         }
