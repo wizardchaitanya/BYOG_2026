@@ -1143,7 +1143,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   roomCount: 5
   mapScenes:
-  - MP_Map2
+  - MP_Map_Shared
   menuSceneName: MainMenu
   roomButtonPrefab: {fileID: 6385226694093644877, guid: 512ebfce4b3a7b2438f6c2f325efbaad, type: 3}
   roomButtonContainer: {fileID: 1400402735}
