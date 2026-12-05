@@ -7555,6 +7555,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   practice: 1
+  sharedBoard: 0
   board: {fileID: 1080986460}
   noDrawZones:
   - {fileID: 86414734}
@@ -8519,6 +8520,17 @@ MonoBehaviour:
 
     The race starts when time
     runs out.'
+  sharedPanel: {fileID: 0}
+  sharedInstruction: 'Draw anywhere.
+
+    You can''t see your opponent''s lines until
+    the race starts.
+
+    Press DONE when you''re ready.'
+  sharedInstructionTimer: 'Draw anywhere.
+
+    You can''t see your opponent''s lines
+    until the race starts.'
   raceEraseButton: {fileID: 1942030210}
   raceEraseKey: 101
   raceEraseCooldownFill: {fileID: 1803139702}
@@ -8969,8 +8981,8 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 1509079715}
+  - component: {fileID: 1509079716}
   - component: {fileID: 1509079713}
-  - component: {fileID: 1509079714}
   m_Layer: 0
   m_Name: MPMatchManager
   m_TagString: Untagged
@@ -8990,7 +9002,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 7bc38029049ab1d47a445184e0572117, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  playerPrefabName: MPPlayer
+  playerPrefab: {fileID: 8482336050601280282, guid: d991282c35fe5d04b80a7b62807e830b, type: 3}
   spawnPoints:
   - {fileID: 1734300085}
   - {fileID: 569270940}
@@ -9015,28 +9027,6 @@ MonoBehaviour:
   onLocalPlayerSpawned:
     m_PersistentCalls:
       m_Calls: []
---- !u!114 &1509079714
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1509079712}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: aa584fbee541324448dd18d8409c7a41, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: 
-  ObservedComponentsFoldoutOpen: 1
-  Group: 0
-  prefixField: -1
-  Synchronization: 3
-  OwnershipTransfer: 0
-  observableSearch: 2
-  ObservedComponents: []
-  sceneViewId: 1
-  InstantiationId: 0
-  isRuntimeInstantiated: 0
 --- !u!4 &1509079715
 Transform:
   m_ObjectHideFlags: 0
@@ -9052,6 +9042,27 @@ Transform:
   m_Children: []
   m_Father: {fileID: 1047974213}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1509079716
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1509079712}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d5a57f767e5e46a458fc5d3c628d0cbb, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  GlobalObjectIdHash: 1437269363
+  InScenePlacedSourceGlobalObjectIdHash: 0
+  AlwaysReplicateAsRoot: 0
+  SynchronizeTransform: 1
+  ActiveSceneSynchronization: 0
+  SceneMigrationSynchronization: 1
+  SpawnWithObservers: 1
+  DontDestroyWithOwner: 0
+  AutoObjectParentSync: 1
 --- !u!1 &1514395831
 GameObject:
   m_ObjectHideFlags: 0

@@ -47,4 +47,7 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/Scenes/MP_Practice1.unity
     guid: 1b75614176b1e3447a3e59d3fce3ae8c
+  - enabled: 1
+    path: Assets/Scenes/MP_Map2_Shared.unity
+    guid: 96dabe8cbf558414a9c70c1e07debef7
   m_configObjects: {}

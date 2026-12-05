@@ -1,20 +1,20 @@
 using System.Collections;
 using System.Collections.Generic;
-using Photon.Pun;
-using Photon.Realtime;
 using TMPro;
+using Unity.Netcode;
 using UnityEngine;
+using UnityEngine.Events;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
-using UnityEngine.Events;
-using Hashtable = ExitGames.Client.Photon.Hashtable;
 
 public enum MPPhase { Waiting, Drawing, Reveal, Racing, Finished }
 public enum DrawEndMode { Timer, Button }   // how the drawing phase ends: only one at a time
 
 // Split-board match: Waiting -> Drawing (timer / both press Done) -> Reveal (fog lifts, 3-2-1) -> Racing -> Finished.
-// Needs a PhotonView on the same object (no observed components).
-public class MPMatchManager : MonoBehaviourPunCallbacks
+// Netcode for GameObjects. The HOST is the authority (decides when drawing ends, who won, rematch).
+// Needs a NetworkObject on the same object (in-scene placed). Practice / pressing Play on the map = a 1-player host
+// using SoloTransport (no network, works in WebGL).
+public class MPMatchManager : NetworkBehaviour
 {
     public static MPMatchManager Instance { get; private set; }
     public static bool CanPlay => Instance == null || Instance.Phase == MPPhase.Racing;                  // players can move
@@ -22,8 +22,8 @@ public class MPMatchManager : MonoBehaviourPunCallbacks
         (Instance.Phase == MPPhase.Drawing && !Instance.iDone && (!Instance.UsesTimer || Instance.DrawTimeLeft > 0f));
     public static bool LocalPaused => Instance != null && Instance.paused;                               // local menu open: my input is off, the match keeps running
 
-    public string playerPrefabName = "MPPlayer";        // prefab inside a Resources folder
-    public Transform[] spawnPoints;                      // both near the START point: [0] = player 1, [1] = player 2
+    public NetworkObject playerPrefab;                   // the MPPlayer prefab (must be in the NetworkManager's Network Prefabs list)
+    public Transform[] spawnPoints;                      // both near the START point: [0] = host, [1] = client
     public string lobbySceneName = "MP_Lobby";
     public int countdownSeconds = 3;
 
@@ -35,11 +35,11 @@ public class MPMatchManager : MonoBehaviourPunCallbacks
     public DrawEndMode endMode = DrawEndMode.Timer;      // Timer: ends when time runs out. Button: ends when both players press Done.
     public float drawSeconds = 60f;                      // only used in Timer mode
     public float drawChalkLimit = 100f;                  // chalk available in the drawing phase (same units as ChalkDrawer cost: line length x Cost Per Unit). Erasing refunds it.
-    public float flushDelay = 0.6f;
+    public float flushDelay = 0.6f;                      // wait after drawing ends so last strokes arrive before the reveal
 
     [Header("Race")]
     public KeyCode resetKey = KeyCode.R;                 // back to the spawn point (also callable from a UI button: ResetMyPlayer)
-    [Range(2f, 20f)] public float raceEraseCooldown = 3f; // seconds to wait before the eraser works again (race only)                      // wait after drawing ends so last strokes arrive before the reveal
+    [Range(2f, 20f)] public float raceEraseCooldown = 3f; // seconds to wait before the eraser works again (race only)
 
     [Header("UI")]
     public TMP_Text countdownText;
@@ -62,6 +62,9 @@ public class MPMatchManager : MonoBehaviourPunCallbacks
 
     public MPPhase Phase { get; private set; } = MPPhase.Waiting;
     public event System.Action<MPPhase> PhaseChanged;
+
+    // ---------- time ----------
+    static double Now => NetworkManager.Singleton ? NetworkManager.Singleton.ServerTime.Time : Time.timeAsDouble;
 
     // ---------- drawing-phase chalk (tracked here, not on the player) ----------
     public float DrawChalkLeft { get; private set; }
@@ -103,23 +106,28 @@ public class MPMatchManager : MonoBehaviourPunCallbacks
     public bool Racing => Phase == MPPhase.Racing;
     public bool Revealed { get; private set; }           // opponent's strokes are visible
     public bool IsLocalDone => iDone;
-    public float DrawTimeLeft => Phase == MPPhase.Drawing ? Mathf.Max(0f, (float)(drawEndAt - PhotonNetwork.Time)) : 0f;
+    public float DrawTimeLeft => Phase == MPPhase.Drawing ? Mathf.Max(0f, (float)(drawEndAt - Now)) : 0f;
 
-    bool finished, started, spawned, endSent, iDone, paused;
+    bool finished, begun, endSent, iDone, paused, leaving;
     double drawEndAt;
-    readonly HashSet<int> doneVotes = new HashSet<int>();
-
-    public int MyIndex => Mathf.Clamp(System.Array.IndexOf(PhotonNetwork.PlayerList, PhotonNetwork.LocalPlayer), 0, spawnPoints.Length - 1);
-    public Vector3 MySpawn => spawnPoints[MyIndex].position;
-
-    readonly HashSet<int> rematchVotes = new HashSet<int>();
+    readonly HashSet<ulong> doneVotes = new HashSet<ulong>();          // server only
+    readonly HashSet<ulong> rematchVotes = new HashSet<ulong>();       // server only
     bool iVoted;
+
+    // host = player 1 (left), client = player 2 (right)
+    public int MyIndex => IsServer || !NetworkManager.Singleton ? 0 : 1;
+    public Vector3 MySpawn => SpawnPos(NetworkManager.Singleton ? NetworkManager.Singleton.LocalClientId : 0);
+    Vector3 SpawnPos(ulong clientId)
+    {
+        int i = clientId == NetworkManager.ServerClientId ? 0 : 1;
+        return spawnPoints[Mathf.Clamp(i, 0, spawnPoints.Length - 1)].position;
+    }
+
+    bool Solo => NetworkManager.Singleton && NetworkManager.Singleton.NetworkConfig.NetworkTransport is SoloTransport;
 
     void Awake()
     {
         ChalkStroke.Multiplayer = true;
-        PhotonNetwork.SendRate = 30;
-        PhotonNetwork.SerializationRate = 30;
         Instance = this;
         if (resultPanel) resultPanel.SetActive(false);
         if (pausePanel) pausePanel.SetActive(false);
@@ -127,47 +135,35 @@ public class MPMatchManager : MonoBehaviourPunCallbacks
         HideRespawn();
     }
 
-    public override void OnDisable()
+    public override void OnDestroy()
     {
         ChalkStroke.Multiplayer = false;
-        base.OnDisable();
         if (Instance == this) Instance = null;
+        base.OnDestroy();
     }
 
+    // ---------- startup ----------
     void Start()
     {
-        if (practiceMode) { StartCoroutine(StartPractice()); return; }
-        if (PhotonNetwork.InRoom) { Spawn(); return; }
-        // pressed Play directly on the map: run solo for testing
-        PhotonNetwork.OfflineMode = true;
-        PhotonNetwork.CreateRoom("offline-test");
+        // pressed Play directly on the map, or practice mode: run as a 1-player host (no network)
+        var nm = NetworkManager.Singleton;
+        if (!nm) { Debug.LogError("MPMatchManager: no NetworkManager. Start from MainMenu, or add one to this scene for testing.", this); return; }
+        if (!nm.IsListening) StartSolo(nm);
     }
 
-    IEnumerator StartPractice()
+    void StartSolo(NetworkManager nm)
     {
-        if (PhotonNetwork.InRoom) PhotonNetwork.LeaveRoom();
-        if (PhotonNetwork.IsConnected && !PhotonNetwork.OfflineMode)
-        {
-            PhotonNetwork.Disconnect();
-            while (PhotonNetwork.IsConnected) yield return null;
-        }
-        PhotonNetwork.OfflineMode = true;
-        PhotonNetwork.NickName = PlayerProfile.PlayerName;
-        PhotonNetwork.CreateRoom("practice");
+        var sp = nm.GetComponent<SoloTransport>();
+        if (!sp) { Debug.LogError("Add a SoloTransport component to the NetworkManager object.", nm); return; }
+        nm.NetworkConfig.NetworkTransport = sp;
+        nm.NetworkConfig.ConnectionApproval = false;
+        nm.StartHost();
     }
 
-    public override void OnJoinedRoom() => Spawn();
-
-    void SetPhase(MPPhase p)
+    public override void OnNetworkSpawn()
     {
-        Phase = p;
-        PhaseChanged?.Invoke(p);
-    }
-
-    void Spawn()
-    {
-        if (spawned) return;
-        spawned = true;
+        var nm = NetworkManager.Singleton;
+        nm.OnClientDisconnectCallback += OnPeerGone;
 
         if (MPBoard.Instance)
         {
@@ -175,34 +171,68 @@ public class MPMatchManager : MonoBehaviourPunCallbacks
             MPBoard.Instance.SetDrawingView(true);
         }
 
-        var go = PhotonNetwork.Instantiate(playerPrefabName, MySpawn, Quaternion.identity, 0,
-                                           new object[] { PlayerProfile.CharacterIndex });
+        if (!IsServer) return;
 
-        var ui = FindObjectOfType<ChalkHealthUI>();
-        if (ui) ui.player = go.GetComponent<ChalkPlayer>();
-        onLocalPlayerSpawned?.Invoke(go.transform);
-
-        PhotonNetwork.LocalPlayer.SetCustomProperties(new Hashtable { { "ready", true } });
-        CheckAllReady();
+        if (Solo) StartCoroutine(BeginSoon());                          // no scene sync event in solo
+        else nm.SceneManager.OnLoadEventCompleted += OnLoadCompleted;   // wait until BOTH players loaded the map
     }
 
-    public override void OnPlayerPropertiesUpdate(Player target, Hashtable changed) => CheckAllReady();
-
-    void CheckAllReady()
+    public override void OnNetworkDespawn()
     {
-        if (!PhotonNetwork.IsMasterClient || started) return;
-        int expected = PhotonNetwork.OfflineMode ? 1 : 2;
-        if (PhotonNetwork.PlayerList.Length < expected) return;
-        foreach (var p in PhotonNetwork.PlayerList)
-            if (!p.CustomProperties.TryGetValue("ready", out var r) || !(bool)r) return;
+        var nm = NetworkManager.Singleton;
+        if (nm)
+        {
+            nm.OnClientDisconnectCallback -= OnPeerGone;
+            if (nm.SceneManager != null) nm.SceneManager.OnLoadEventCompleted -= OnLoadCompleted;
+        }
+    }
 
-        started = true;
-        photonView.RPC(nameof(RpcBeginDrawing), RpcTarget.All, PhotonNetwork.Time + drawSeconds);
+    IEnumerator BeginSoon()
+    {
+        yield return null;       // let in-scene objects finish spawning
+        yield return null;
+        BeginMatch();
+    }
+
+    void OnLoadCompleted(string scene, LoadSceneMode mode, List<ulong> completed, List<ulong> timedOut)
+    {
+        if (scene != gameObject.scene.name) return;
+        BeginMatch();
+    }
+
+    // SERVER: spawn both players, then start the drawing phase
+    void BeginMatch()
+    {
+        if (begun) return;
+        begun = true;
+
+        var nm = NetworkManager.Singleton;
+        foreach (ulong id in nm.ConnectedClientsIds)
+        {
+            if (nm.ConnectedClients[id].PlayerObject != null) continue;
+            var p = Instantiate(playerPrefab, SpawnPos(id), Quaternion.identity);
+            p.SpawnAsPlayerObject(id, true);
+        }
+        BeginDrawingRpc(Now + drawSeconds);
+    }
+
+    // called by NetworkPlayer when the LOCAL player's object spawns
+    public void RegisterLocalPlayer(NetworkPlayer np)
+    {
+        var ui = FindObjectOfType<ChalkHealthUI>();
+        if (ui) ui.player = np.GetComponent<ChalkPlayer>();
+        onLocalPlayerSpawned?.Invoke(np.transform);
+    }
+
+    void SetPhase(MPPhase p)
+    {
+        Phase = p;
+        PhaseChanged?.Invoke(p);
     }
 
     // ---------- drawing phase ----------
-    [PunRPC]
-    void RpcBeginDrawing(double endAt)
+    [Rpc(SendTo.Everyone)]
+    void BeginDrawingRpc(double endAt)
     {
         drawEndAt = endAt;
         Revealed = false;
@@ -222,13 +252,14 @@ public class MPMatchManager : MonoBehaviourPunCallbacks
         if (Phase != MPPhase.Drawing || !UsesButton) return;
         AudioManager.UIClick();
         iDone = !iDone;
-        photonView.RPC(nameof(RpcDone), RpcTarget.All, PhotonNetwork.LocalPlayer.ActorNumber, iDone);
+        DoneRpc(iDone);
     }
 
-    [PunRPC]
-    void RpcDone(int actor, bool done)
+    [Rpc(SendTo.Server, RequireOwnership = false)]
+    void DoneRpc(bool done, RpcParams rpcParams = default)
     {
-        if (done) doneVotes.Add(actor); else doneVotes.Remove(actor);
+        ulong who = rpcParams.Receive.SenderClientId;
+        if (done) doneVotes.Add(who); else doneVotes.Remove(who);
     }
 
     // ---------- local pause ----------
@@ -260,19 +291,19 @@ public class MPMatchManager : MonoBehaviourPunCallbacks
         }
         if (Input.GetKeyDown(resetKey)) ResetMyPlayer();
 
-        // master decides when drawing ends: timer ran out, or everyone pressed Done
-        if (Phase != MPPhase.Drawing || endSent || !PhotonNetwork.IsMasterClient || PhotonNetwork.CurrentRoom == null) return;
-        bool timeUp = UsesTimer && PhotonNetwork.Time >= drawEndAt;
-        bool allDone = UsesButton && doneVotes.Count >= PhotonNetwork.CurrentRoom.PlayerCount;
+        // host decides when drawing ends: timer ran out, or everyone pressed Done
+        if (Phase != MPPhase.Drawing || endSent || !IsSpawned || !IsServer) return;
+        bool timeUp = UsesTimer && Now >= drawEndAt;
+        bool allDone = UsesButton && doneVotes.Count >= NetworkManager.Singleton.ConnectedClientsList.Count;
         if (timeUp || allDone)
         {
             endSent = true;
-            photonView.RPC(nameof(RpcEndDrawing), RpcTarget.All, PhotonNetwork.Time + flushDelay);
+            EndDrawingRpc(Now + flushDelay);
         }
     }
 
-    [PunRPC]
-    void RpcEndDrawing(double revealAt)
+    [Rpc(SendTo.Everyone)]
+    void EndDrawingRpc(double revealAt)
     {
         if (Phase != MPPhase.Drawing) return;
         SetPhase(MPPhase.Reveal);                 // drawing is locked from here (DrawAllowed = false)
@@ -281,16 +312,16 @@ public class MPMatchManager : MonoBehaviourPunCallbacks
 
     IEnumerator RevealThenRace(double revealAt)
     {
-        while (PhotonNetwork.Time < revealAt) yield return null;
+        while (Now < revealAt) yield return null;
 
         Revealed = true;
         if (MPBoard.Instance) MPBoard.Instance.SetDrawingView(false);
         foreach (var s in FindObjectsOfType<ChalkStroke>()) s.SetVisible(true);
 
         double goAt = revealAt + countdownSeconds;
-        while (PhotonNetwork.Time < goAt)
+        while (Now < goAt)
         {
-            if (countdownText) countdownText.text = Mathf.CeilToInt((float)(goAt - PhotonNetwork.Time)).ToString();
+            if (countdownText) countdownText.text = Mathf.CeilToInt((float)(goAt - Now)).ToString();
             yield return null;
         }
 
@@ -307,27 +338,29 @@ public class MPMatchManager : MonoBehaviourPunCallbacks
     public void ReachedGoal()
     {
         if (Phase != MPPhase.Racing || finished) return;
-        photonView.RPC(nameof(RpcGoal), RpcTarget.MasterClient, PhotonNetwork.LocalPlayer.ActorNumber);
+        GoalRpc();
     }
 
-    [PunRPC]
-    void RpcGoal(int actor)                       // runs on the master only: first arrival wins
+    [Rpc(SendTo.Server, RequireOwnership = false)]
+    void GoalRpc(RpcParams rpcParams = default)   // runs on the host only: first arrival wins
     {
         if (finished) return;
         finished = true;
-        photonView.RPC(nameof(RpcResult), RpcTarget.All, actor);
+        ResultRpc(rpcParams.Receive.SenderClientId);
     }
 
-    [PunRPC]
-    void RpcResult(int winnerActor)
+    [Rpc(SendTo.Everyone)]
+    void ResultRpc(ulong winner)
     {
         finished = true;
         SetPhase(MPPhase.Finished);
-        ShowResult(winnerActor == PhotonNetwork.LocalPlayer.ActorNumber ? "YOU WIN!" : "YOU LOSE");
+        ShowResult(winner == NetworkManager.Singleton.LocalClientId ? "YOU WIN!" : "YOU LOSE");
     }
 
-    public override void OnPlayerLeftRoom(Player other)
+    // the other player left (host side), or the host is gone (client side)
+    void OnPeerGone(ulong clientId)
     {
+        if (leaving || Solo) return;
         if (rematchButton) rematchButton.gameObject.SetActive(false);   // no one to rematch with
         if (finished)
         {
@@ -354,12 +387,12 @@ public class MPMatchManager : MonoBehaviourPunCallbacks
     }
 
     // button hook
-    public void LeaveToLobby() { AudioManager.UIClick(); PhotonNetwork.LeaveRoom(); }
-
-    public override void OnLeftRoom()
+    public async void LeaveToLobby()
     {
-        PhotonNetwork.OfflineMode = false;
-        PhotonNetwork.LocalPlayer.SetCustomProperties(new Hashtable { { "ready", null } });
+        if (leaving) return;
+        leaving = true;
+        AudioManager.UIClick();
+        await RoomService.Instance.Leave();       // deletes the room, shuts down NGO
         SceneManager.LoadScene(practiceMode ? menuSceneName : lobbySceneName);
     }
 
@@ -370,22 +403,27 @@ public class MPMatchManager : MonoBehaviourPunCallbacks
         AudioManager.UIClick();
         iVoted = true;
         if (rematchButton) rematchButton.interactable = false;
-        photonView.RPC(nameof(RpcRematchVote), RpcTarget.All, PhotonNetwork.LocalPlayer.ActorNumber);
+        RematchVoteRpc();
     }
 
-    [PunRPC]
-    void RpcRematchVote(int actor)
+    [Rpc(SendTo.Server, RequireOwnership = false)]
+    void RematchVoteRpc(RpcParams rpcParams = default)
     {
-        rematchVotes.Add(actor);
-        if (rematchText)
-            rematchText.text = actor == PhotonNetwork.LocalPlayer.ActorNumber ? "Waiting for opponent..." : "Opponent wants a rematch";
-
-        if (PhotonNetwork.IsMasterClient && rematchVotes.Count >= PhotonNetwork.CurrentRoom.PlayerCount)
-            photonView.RPC(nameof(RpcRematchGo), RpcTarget.All);
+        rematchVotes.Add(rpcParams.Receive.SenderClientId);
+        RematchVoteStateRpc(rpcParams.Receive.SenderClientId);
+        if (rematchVotes.Count >= NetworkManager.Singleton.ConnectedClientsList.Count)
+            RematchGoRpc();
     }
 
-    [PunRPC]
-    void RpcRematchGo()
+    [Rpc(SendTo.Everyone)]
+    void RematchVoteStateRpc(ulong voter)
+    {
+        if (rematchText)
+            rematchText.text = voter == NetworkManager.Singleton.LocalClientId ? "Waiting for opponent..." : "Opponent wants a rematch";
+    }
+
+    [Rpc(SendTo.Everyone)]
+    void RematchGoRpc()
     {
         HideRespawn();
         StopAllCoroutines();
@@ -404,9 +442,8 @@ public class MPMatchManager : MonoBehaviourPunCallbacks
         // put my player back at the start with full chalk
         if (NetworkPlayer.Local) NetworkPlayer.Local.ResetForRematch(MySpawn);
 
-        // master starts a fresh drawing phase (RPCs are ordered, so this arrives after the reset)
-        if (PhotonNetwork.IsMasterClient)
-            photonView.RPC(nameof(RpcBeginDrawing), RpcTarget.All, PhotonNetwork.Time + drawSeconds);
+        // host starts a fresh drawing phase (RPCs are ordered, so this arrives after the reset)
+        if (IsServer) BeginDrawingRpc(Now + drawSeconds);
     }
 
     public void ShowRespawn(float remaining, string reason)

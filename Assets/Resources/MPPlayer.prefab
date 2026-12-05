@@ -162,9 +162,9 @@ GameObject:
   - component: {fileID: 9013194764049014790}
   - component: {fileID: 5982998801605784082}
   - component: {fileID: 2515755193648618254}
-  - component: {fileID: 8008341985094920974}
+  - component: {fileID: 8482336050601280282}
   - component: {fileID: 5754609996083743779}
-  - component: {fileID: -8986013927943403178}
+  - component: {fileID: 3176488169790380633}
   m_Layer: 3
   m_Name: MPPlayer
   m_TagString: Untagged
@@ -380,7 +380,7 @@ MonoBehaviour:
   bodyCollider: {fileID: 8744370875137291266}
   groundCheck: {fileID: 4650389938953601909}
   wallCheck: {fileID: 3229567540205928085}
---- !u!114 &8008341985094920974
+--- !u!114 &8482336050601280282
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -389,21 +389,18 @@ MonoBehaviour:
   m_GameObject: {fileID: 7623792798654084804}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: aa584fbee541324448dd18d8409c7a41, type: 3}
+  m_Script: {fileID: 11500000, guid: d5a57f767e5e46a458fc5d3c628d0cbb, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  ObservedComponentsFoldoutOpen: 0
-  Group: 0
-  prefixField: -1
-  Synchronization: 2
-  OwnershipTransfer: 0
-  observableSearch: 2
-  ObservedComponents:
-  - {fileID: 5754609996083743779}
-  - {fileID: -8986013927943403178}
-  sceneViewId: 0
-  InstantiationId: 0
-  isRuntimeInstantiated: 0
+  GlobalObjectIdHash: 1582419043
+  InScenePlacedSourceGlobalObjectIdHash: 0
+  AlwaysReplicateAsRoot: 0
+  SynchronizeTransform: 1
+  ActiveSceneSynchronization: 0
+  SceneMigrationSynchronization: 1
+  SpawnWithObservers: 1
+  DontDestroyWithOwner: 0
+  AutoObjectParentSync: 1
 --- !u!114 &5754609996083743779
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -417,12 +414,13 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   respawnDelay: 2
+  stateSendInterval: 0.05
   nameFont: {fileID: 11400000, guid: 573a83c8b1aaf084987957787c3e0185, type: 2}
   nameSize: 8
   nameHeight: 0.5
   localNameColor: {r: 0.6, g: 1, b: 0.6, a: 1}
   opponentNameColor: {r: 1, g: 1, b: 1, a: 1}
---- !u!114 &-8986013927943403178
+--- !u!114 &3176488169790380633
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -431,10 +429,25 @@ MonoBehaviour:
   m_GameObject: {fileID: 7623792798654084804}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 627855c7f81362d41938ffe0b1475957, type: 3}
+  m_Script: {fileID: 11500000, guid: 7d925546ef760824d85ac69bcfe14ad4, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  m_SynchronizePosition: 1
-  m_SynchronizeRotation: 1
-  m_SynchronizeScale: 1
-  m_UseLocal: 1
+  UseUnreliableDeltas: 0
+  SyncPositionX: 1
+  SyncPositionY: 1
+  SyncPositionZ: 0
+  SyncRotAngleX: 0
+  SyncRotAngleY: 0
+  SyncRotAngleZ: 1
+  SyncScaleX: 1
+  SyncScaleY: 0
+  SyncScaleZ: 0
+  PositionThreshold: 0.001
+  RotAngleThreshold: 0.01
+  ScaleThreshold: 0.01
+  UseQuaternionSynchronization: 0
+  UseQuaternionCompression: 0
+  UseHalfFloatPrecision: 0
+  InLocalSpace: 0
+  Interpolate: 1
+  SlerpPosition: 0

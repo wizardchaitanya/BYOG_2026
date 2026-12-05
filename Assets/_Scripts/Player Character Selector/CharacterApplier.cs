@@ -14,7 +14,7 @@ public class CharacterApplier : MonoBehaviour
 
     void Awake()
     {
-        if (GetComponent<Photon.Pun.PhotonView>()) return;   // multiplayer prefab: NetworkPlayer applies it
+        if (GetComponent<Unity.Netcode.NetworkObject>()) return;   // multiplayer prefab: NetworkPlayer applies it
         Apply(PlayerProfile.CharacterIndex);
     }
 

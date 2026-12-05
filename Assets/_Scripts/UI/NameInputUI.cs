@@ -1,4 +1,3 @@
-using Photon.Pun;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -56,7 +55,6 @@ public class NameInputUI : MonoBehaviour
         }
         AudioManager.UIClick();
         PlayerProfile.PlayerName = n;
-        PhotonNetwork.NickName = n;
         Refresh();
         panel.SetActive(false);
         if (!PlayerProfile.TutorialDone) SceneManager.LoadScene(tutorialSceneName);
